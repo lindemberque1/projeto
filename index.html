@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Finanças Pessoais</title>
+
+<!-- Modo app iOS -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Finanças">
+
+<!-- Ícone -->
+<link rel="apple-touch-icon" sizes="180x180" href="/icons/icon.png">
+<link rel="icon" href="/icons/icon.png">
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<script src="https://cdn.sheetjs.com/xlsx-latest/package/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+:root{
+--bg:#f2f2f7;
+--card:#ffffff;
+--primary:#0a84ff;
+--green:#30d158;
+--red:#ff453a;
+--orange:#ff9f0a;
+--text:#1c1c1e;
+--muted:#8e8e93;
+--border:#e5e5ea;
+}
+
+*{box-sizing:border-box}
+
+body{
+margin:0;
+font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto;
+background:var(--bg);
+color:var(--text);
+}
+
+/* HEADER */
+header{
+position:fixed;
+top:0;
+width:100%;
+background:rgba(255,255,255,.96);
+backdrop-filter:blur(20px);
+display:flex;
+justify-content:space-around;
+padding:10px 0 8px;
+border-bottom:1px solid var(--border);
+z-index:100;
+}
+
+header button{
+background:none;
+border:none;
+font-size:11px;
+font-weight:600;
+color:var(--muted);
+display:flex;
+flex-direction:column;
+align-items:center;
+gap:4px;
+cursor:pointer;
+transition:.2s;
+}
+
+header button i{font-size:20px}
+header button.active{color:var(--primary)}
+header button:active{transform:scale(.88)}
+
+/* PAGES */
+section{
+display:none;
+padding:94px 14px 28px;
+}
+section.active{display:block}
+
+/* CARD */
+.card{
+background:var(--card);
+border-radius:22px;
+padding:18px;
+margin-bottom:16px;
+box-shadow:0 10px 24px rgba(0,0,0,.08);
+}
+
+/* LABEL */
+label{
+font-size:12px;
+color:var(--muted);
+margin-top:12px;
+display:block;
+}
+
+/* INPUT */
+.input-wrap{position:relative}
+.input-wrap i{
+position:absolute;
+top:50%;
+left:14px;
+transform:translateY(-50%);
+color:var(--muted);
+}
+
+input,select{
+width:100%;
+padding:14px 14px 14px 40px;
+margin-top:6px;
+border-radius:16px;
+border:1px solid var(--border);
+font-size:15px;
+background:#fff;
+}
+
+/* BUTTONS */
+.btn-main{
+width:100%;
+padding:16px;
+margin-top:14px;
+border-radius:18px;
+border:none;
+font-size:16px;
+font-weight:600;
+background:var(--primary);
+color:#fff;
+cursor:pointer;
+transition:.2s;
+}
+.btn-main:active{transform:scale(.96)}
+.export{background:var(--orange)}
+
+/* ENTRADA / SAÍDA */
+.btn-row{
+display:flex;
+gap:10px;
+margin-top:16px;
+}
+
+.btn-type{
+width:50%;
+padding:14px;
+border-radius:16px;
+text-align:center;
+font-weight:600;
+font-size:15px;
+cursor:pointer;
+transition:.2s;
+}
+.btn-type:active{transform:scale(.95)}
+
+.neutro{background:#e5e5ea;color:#555}
+.entrada{background:var(--green);color:#fff}
+.saida{background:var(--red);color:#fff}
+
+/* LISTA */
+.item{
+padding:14px 0;
+border-bottom:1px solid var(--border);
+}
+
+.item small{color:var(--muted)}
+
+.del{
+background:var(--red);
+color:#fff;
+border:none;
+border-radius:14px;
+padding:10px;
+margin-top:10px;
+width:100%;
+transition:.2s;
+}
+.del:active{transform:scale(.95)}
+
+.green{color:var(--green);font-weight:600}
+.red{color:var(--red);font-weight:600}
+</style>
+</head>
+
+<body>
+
+<header>
+<button data-page="home" class="active"><i class="fa-solid fa-house"></i><span>HOME</span></button>
+<button data-page="lancamentos"><i class="fa-solid fa-list"></i><span>LANÇ.</span></button>
+<button data-page="resumo"><i class="fa-solid fa-chart-column"></i><span>RESUMO</span></button>
+<button data-page="grafico"><i class="fa-solid fa-chart-pie"></i><span>GRÁFICO</span></button>
+</header>
+
+<!-- HOME -->
+<section id="home" class="active">
+<div class="card">
+
+<label>Conta</label>
+<div class="input-wrap"><i class="fa-solid fa-wallet"></i><select id="conta"></select></div>
+
+<label>Mês/Ano</label>
+<div class="input-wrap"><i class="fa-solid fa-calendar"></i><select id="mesAno"></select></div>
+
+<label>Dia</label>
+<div class="input-wrap"><i class="fa-solid fa-calendar-day"></i><input type="number" id="dia"></div>
+
+<label>Valor</label>
+<div class="input-wrap"><i class="fa-solid fa-dollar-sign"></i><input type="number" id="valor" step="0.01"></div>
+
+<label>Descrição</label>
+<div class="input-wrap"><i class="fa-solid fa-pen"></i><input type="text" id="descricao"></div>
+
+<label>Despesa</label>
+<div class="input-wrap"><i class="fa-solid fa-tags"></i><select id="despesa"></select></div>
+
+<div class="btn-row">
+<div id="entrada" class="btn-type neutro"><i class="fa-solid fa-arrow-down"></i> Entrada</div>
+<div id="saida" class="btn-type neutro"><i class="fa-solid fa-arrow-up"></i> Saída</div>
+</div>
+
+<button id="salvar" class="btn-main"><i class="fa-solid fa-floppy-disk"></i> Salvar</button>
+</div>
+
+<div class="card">
+  <h3 style="margin-top:0"> Saldos por Conta</h3>
+
+  <div id="saldosContas"></div>
+
+  <button id="btnAtualizarSaldos" class="btn-main" style="margin-top:12px">
+    <i class="fa-solid fa-rotate"></i> Atualizar Saldos
+  </button>
+</div>
+
+
+<div class="card">
+<label>Nova Conta</label>
+<div class="input-wrap"><i class="fa-solid fa-wallet"></i><input id="cConta"></div>
+<button id="addConta" class="btn-main">Adicionar Conta</button>
+
+<label>Nova Despesa</label>
+<div class="input-wrap"><i class="fa-solid fa-tag"></i><input id="cDespesa"></div>
+<button id="addDespesa" class="btn-main">Adicionar Despesa</button>
+
+<label>Novo Mês/Ano</label>
+<div class="input-wrap"><i class="fa-solid fa-calendar-plus"></i><input id="cMes"></div>
+<button id="addMes" class="btn-main">Adicionar Mês/Ano</button>
+</div>
+
+<div class="card">
+  <button id="exportar" class="btn-main export">
+    <i class="fa-solid fa-file-excel"></i> Exportar Excel
+  </button>
+
+  <button id="importar" class="btn-main export" style="margin-top:12px">
+    <i class="fa-solid fa-file-import"></i> Importar Excel
+  </button>
+
+  <input 
+    type="file" 
+    id="arquivoExcel" 
+    accept=".xlsx,.xls" 
+    style="display:none"
+  />
+</div>
+
+
+</section>
+
+<!-- LANÇAMENTOS -->
+<section id="lancamentos">
+<div class="card">
+<label>Filtrar Mês/Ano</label>
+<div class="input-wrap"><i class="fa-solid fa-filter"></i><select id="fLanc"></select></div>
+<button id="btnAtualizarLanc" class="btn-main">Atualizar</button>
+<div id="listaLanc"></div>
+</div>
+</section>
+
+<!-- RESUMO -->
+<section id="resumo">
+<div class="card">
+<label>Filtrar Mês/Ano</label>
+<div class="input-wrap"><i class="fa-solid fa-filter"></i><select id="fResumo"></select></div>
+<button id="btnResumo" class="btn-main">Gerar Resumo</button>
+<div id="resResultado"></div>
+</div>
+</section>
+
+<!-- GRÁFICO -->
+<section id="grafico">
+<div class="card">
+<label>Filtrar Mês/Ano</label>
+<div class="input-wrap"><i class="fa-solid fa-filter"></i><select id="fGrafico"></select></div>
+<button id="btnGrafico" class="btn-main">Gerar Gráfico</button>
+<canvas id="graficoPizza"></canvas>
+</div>
+</section>
+
+<!-- SCRIPT ORIGINAL INTACTO -->
+<script>
+/* === SEU SCRIPT ORIGINAL — NÃO ALTERADO === */
+document.querySelectorAll('header button').forEach(btn=>{
+btn.onclick=()=>{
+document.querySelectorAll('header button').forEach(b=>b.classList.remove('active'))
+btn.classList.add('active')
+document.querySelectorAll('section').forEach(s=>s.classList.remove('active'))
+document.getElementById(btn.dataset.page).classList.add('active')
+if(btn.dataset.page==='lancamentos')filtrarLanc()
+}
+})
+
+const $=id=>document.getElementById(id)
+let contas=JSON.parse(localStorage.getItem('contas'))||[]
+let despesas=JSON.parse(localStorage.getItem('despesas'))||[]
+let meses=JSON.parse(localStorage.getItem('meses'))||[]
+let lanc=JSON.parse(localStorage.getItem('lanc'))||[]
+let tipo='',chart=null
+function calcularSaldosPorConta(){
+  const hoje = new Date()
+  const saldos = {}
+
+  contas.forEach(c => saldos[c] = 0)
+
+  lanc.forEach(l => {
+    const [mes, ano] = l.mes.split('/')
+    const dataLanc = new Date(ano, mes - 1, l.dia)
+
+    if (dataLanc <= hoje) {
+      if (l.tipo === 'Entrada') saldos[l.conta] += l.valor
+      else saldos[l.conta] -= l.valor
+    }
+  })
+
+  const div = document.getElementById('saldosContas')
+  div.innerHTML = ''
+
+  contas.forEach(c => {
+    const valor = saldos[c] || 0
+    div.innerHTML += `
+      <div style="display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--border)">
+        <strong>${c}</strong>
+        <span class="${valor >= 0 ? 'green' : 'red'}">
+          R$ ${valor.toFixed(2)}
+        </span>
+      </div>
+    `
+  })
+}
+
+function refresh(){
+['conta','despesa','mesAno','fLanc','fResumo','fGrafico'].forEach(id=>{
+let arr=id.includes('conta')?contas:id.includes('despesa')?despesas:meses
+$(id).innerHTML=arr.map(v=>`<option>${v}</option>`).join('')
+})
+}
+refresh()
+calcularSaldosPorConta()
+
+entrada.onclick=()=>{tipo='Entrada';entrada.className='btn-type entrada';saida.className='btn-type neutro'}
+saida.onclick=()=>{tipo='Saída';saida.className='btn-type saida';entrada.className='btn-type neutro'}
+
+salvar.onclick=()=>{
+if(!conta.value||!mesAno.value||!dia.value||!valor.value||!tipo)return alert('Preencha tudo')
+lanc.push({conta:conta.value,mes:mesAno.value,dia:+dia.value,valor:+valor.value,desc:descricao.value,despesa:despesa.value,tipo})
+localStorage.setItem('lanc',JSON.stringify(lanc))
+dia.value=valor.value=descricao.value=''
+tipo=''
+entrada.className=saida.className='btn-type neutro'
+calcularSaldosPorConta()
+alert('Salvo com sucesso')
+}
+
+function add(key,input){
+let v=$(input).value.trim()
+if(!v)return
+let a=JSON.parse(localStorage.getItem(key))||[]
+a.push(v)
+localStorage.setItem(key,JSON.stringify(a))
+location.reload()
+}
+addConta.onclick=()=>add('contas','cConta')
+addDespesa.onclick=()=>add('despesas','cDespesa')
+addMes.onclick=()=>add('meses','cMes')
+
+function filtrarLanc(){
+let m=fLanc.value
+listaLanc.innerHTML=''
+lanc.filter(l=>l.mes===m).sort((a,b)=>b.dia-a.dia).forEach((l,i)=>{
+listaLanc.innerHTML+=`
+<div class="item">
+<strong>${l.dia}/${l.mes}</strong><br>
+<small>${l.desc}</small><br>
+${l.despesa} - R$ ${l.valor.toFixed(2)} (${l.tipo})
+<button class="del" onclick="excluir(${lanc.indexOf(l)})">Excluir</button>
+</div>`
+})
+}
+btnAtualizarLanc.onclick=()=>filtrarLanc()
+
+window.excluir=i=>{
+if(!confirm('Excluir lançamento?'))return
+lanc.splice(i,1)
+localStorage.setItem('lanc',JSON.stringify(lanc))
+filtrarLanc()
+}
+
+btnResumo.onclick=()=>{
+let m=fResumo.value,ent={},sai={},te=0,ts=0
+lanc
+  .filter(l => 
+    l.mes === m &&
+    l.despesa.toLowerCase() !== 'transferência'
+  )
+  .forEach(l=>{
+    if(l.tipo==='Entrada'){
+      ent[l.despesa]=(ent[l.despesa]||0)+l.valor
+      te+=l.valor
+    } else {
+      sai[l.despesa]=(sai[l.despesa]||0)+l.valor
+      ts+=l.valor
+    }
+  })
+
+let h='<h4 class="green">CRÉDITOS</h4>'
+Object.entries(ent).forEach(e=>h+=`${e[0]}: R$ ${e[1].toFixed(2)}<br>`)
+h+=`<strong>Total: R$ ${te.toFixed(2)}</strong><h4 class="red">DÉBITOS</h4>`
+Object.entries(sai).forEach(e=>h+=`${e[0]}: R$ ${e[1].toFixed(2)}<br>`)
+h+=`<strong>Total: R$ ${ts.toFixed(2)}</strong>
+<h3 class="${te-ts>=0?'green':'red'}">SALDO: R$ ${(te-ts).toFixed(2)}</h3>`
+resResultado.innerHTML=h
+}
+
+btnGrafico.onclick=()=>{
+let m=fGrafico.value,d={}
+lanc
+  .filter(l =>
+    l.mes === m &&
+    l.tipo === 'Saída' &&
+    l.despesa.toLowerCase() !== 'transferência'
+  )
+  .forEach(l=>{
+    d[l.despesa]=(d[l.despesa]||0)+l.valor
+  })
+
+let total=Object.values(d).reduce((a,b)=>a+b,0)
+if(chart)chart.destroy()
+chart=new Chart(graficoPizza,{
+type:'pie',
+data:{labels:Object.keys(d),datasets:[{data:Object.values(d)}]},
+options:{plugins:{tooltip:{callbacks:{label:c=>`R$ ${c.raw.toFixed(2)} / ${((c.raw/total)*100).toFixed(1)}%`}}}}
+})
+}
+
+exportar.onclick=()=>{
+let dados=[['Conta','Mês/Ano','Dia','Valor','Descrição','Despesa','Entrada/Saída']]
+lanc.forEach(l=>{
+let v=l.tipo==='Saída'?-Math.abs(l.valor):Math.abs(l.valor)
+dados.push([l.conta,l.mes,l.dia,v,l.desc,l.despesa,l.tipo])
+})
+let wb=XLSX.utils.book_new()
+XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(dados),'Finanças')
+XLSX.writeFile(wb,'Financas.xlsx')
+}
+btnAtualizarSaldos.onclick = () => {
+  calcularSaldosPorConta()
+}
+importar.onclick = () => {
+  if (!confirm('Isso irá substituir todos os dados atuais. Continuar?')) return
+  arquivoExcel.click()
+}
+
+arquivoExcel.onchange = e => {
+  const file = e.target.files[0]
+  if (!file) return
+
+  const reader = new FileReader()
+
+  reader.onload = evt => {
+    const data = new Uint8Array(evt.target.result)
+    const workbook = XLSX.read(data, { type: 'array' })
+    const sheet = workbook.Sheets[workbook.SheetNames[0]]
+    const rows = XLSX.utils.sheet_to_json(sheet, { header: 1 })
+
+    // remove cabeçalho
+    rows.shift()
+
+    // limpa tudo
+    contas = []
+    despesas = []
+    meses = []
+    lanc = []
+
+    rows.forEach(r => {
+      const [conta, mes, dia, valor, desc, despesa, tipo] = r
+
+      if (!contas.includes(conta)) contas.push(conta)
+      if (!despesas.includes(despesa)) despesas.push(despesa)
+      if (!meses.includes(mes)) meses.push(mes)
+
+      lanc.push({
+        conta,
+        mes,
+        dia: Number(dia),
+        valor: Math.abs(Number(valor)),
+        desc,
+        despesa,
+        tipo
+      })
+    })
+
+    localStorage.setItem('contas', JSON.stringify(contas))
+    localStorage.setItem('despesas', JSON.stringify(despesas))
+    localStorage.setItem('meses', JSON.stringify(meses))
+    localStorage.setItem('lanc', JSON.stringify(lanc))
+
+    alert('Importação concluída com sucesso')
+    location.reload()
+  }
+
+  reader.readAsArrayBuffer(file)
+}
+
+</script>
+
+</body>
+</html>
